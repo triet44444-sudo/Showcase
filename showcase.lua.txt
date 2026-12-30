@@ -1,0 +1,673 @@
+--!nocheck
+-- Bee Swarm Showcase | Delta Mobile (1-Shot v3)
+-- Fixes: full inventory scan (K/M/B/T + no-drop), Endgame Planters, YES-only Gamepasses, icon slots for Gear/Planters/Passes/Amulets.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local pg = player:WaitForChild("PlayerGui")
+local root = (gethui and gethui()) or pg
+
+local old = root:FindFirstChild("BSSMobileShowcase")
+if old then old:Destroy() end
+
+local function make(class, props, parent)
+	local obj = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		pcall(function() obj[k] = v end)
+	end
+	obj.Parent = parent
+	return obj
+end
+
+local function corner(obj, r)
+	make("UICorner", { CornerRadius = UDim.new(0, r or 7) }, obj)
+end
+
+local C = {
+	bg = Color3.fromRGB(14, 20, 19),
+	panel = Color3.fromRGB(24, 34, 31),
+	card = Color3.fromRGB(34, 48, 43),
+	tile = Color3.fromRGB(44, 60, 54),
+	gold = Color3.fromRGB(255, 218, 90),
+	white = Color3.fromRGB(245, 247, 245),
+	green = Color3.fromRGB(54, 139, 83),
+	red = Color3.fromRGB(160, 59, 59),
+	muted = Color3.fromRGB(166, 181, 172),
+}
+
+-- Dien rbxassetid:// hoac rbxthumb:// neu muon override thu cong tung mon (executor khong tai truc tiep anh web ngoai)
+local ASSET_OVERRIDES = {
+	-- Gear / Tools
+	["Dark Scythe"] = "",
+	["Tide Popper"] = "",
+	["Gummy Baller"] = "",
+	["Coconut Canister"] = "",
+	["Coconut Belt"] = "",
+	["Gummy Boots"] = "",
+	["Demon Mask"] = "",
+	["Diamond Mask"] = "",
+	["Gummy Mask"] = "",
+	-- Planters
+	["Hydroponic Planter"] = "",
+	["Petal Planter"] = "",
+	["Heat-Treated Planter"] = "",
+	["Planter Of Plenty"] = "",
+	-- Passes
+	["x2 Convert Speed"] = "",
+	["x2 Bee Gather"] = "",
+	["Bear Bee"] = "",
+	["Cub Buddy"] = "",
+	-- Amulets
+	["Supreme Ant Amulet"] = "",
+	["Gold Cog Amulet"] = "",
+	["King Beetle Amulet"] = "",
+	["Moon Amulet"] = "",
+	["Gold Shell Amulet"] = "",
+	["Supreme Star Amulet"] = "",
+}
+
+local PASS_IDS = {
+	["x2 Convert Speed"] = { 6525702, 250 },
+	["x2 Bee Gather"] = { 4231126, 400 },
+	["Bear Bee"] = { 4514284, 800 },
+	["Cub Buddy"] = { 5434663, 600 },
+}
+
+local gui = make("ScreenGui", {
+	Name = "BSSMobileShowcase",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 9999,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, root)
+
+local openBtn = make("TextButton", {
+	Name = "OpenShowcase",
+	Size = UDim2.fromOffset(132, 36),
+	Position = UDim2.new(1, -140, 0, 8),
+	BackgroundColor3 = C.green,
+	Text = "OPEN SHOWCASE",
+	TextColor3 = C.white,
+	TextSize = 12,
+	Font = Enum.Font.GothamBold,
+	Visible = false,
+	ZIndex = 200,
+}, gui)
+corner(openBtn, 7)
+
+local board = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.bg }, gui)
+
+local top = make("Frame", {
+	Position = UDim2.fromOffset(6, 6),
+	Size = UDim2.new(1, -12, 0, 34),
+	BackgroundColor3 = C.panel,
+}, board)
+corner(top, 7)
+
+make("TextLabel", {
+	Position = UDim2.fromOffset(10, 0),
+	Size = UDim2.new(0.45, 0, 1, 0),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 14,
+	TextColor3 = C.gold,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = player.Name .. " | BSS 1-SHOT",
+}, top)
+
+local statusLbl = make("TextLabel", {
+	Position = UDim2.new(0.44, 0, 0, 0),
+	Size = UDim2.new(0.34, -8, 1, 0),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextColor3 = C.muted,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Text = "Open Inventory -> SCAN",
+}, top)
+
+local scanBtn = make("TextButton", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -86, 0.5, 0),
+	Size = UDim2.fromOffset(72, 26),
+	BackgroundColor3 = C.green,
+	Text = "SCAN",
+	TextColor3 = C.white,
+	TextSize = 11,
+	Font = Enum.Font.GothamBold,
+}, top)
+corner(scanBtn, 6)
+
+local hideBtn = make("TextButton", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -40, 0.5, 0),
+	Size = UDim2.fromOffset(42, 26),
+	BackgroundColor3 = C.card,
+	Text = "HIDE",
+	TextColor3 = C.white,
+	TextSize = 10,
+	Font = Enum.Font.GothamBold,
+}, top)
+corner(hideBtn, 6)
+
+local closeBtn = make("TextButton", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -6, 0.5, 0),
+	Size = UDim2.fromOffset(28, 26),
+	BackgroundColor3 = C.red,
+	Text = "X",
+	TextColor3 = C.white,
+	TextSize = 13,
+	Font = Enum.Font.GothamBold,
+}, top)
+corner(closeBtn, 6)
+
+local main = make("Frame", {
+	Position = UDim2.fromOffset(6, 46),
+	Size = UDim2.new(1, -12, 1, -52),
+	BackgroundTransparency = 1,
+}, board)
+
+local function makeCol(xScale, wScale, offsetLeft, offsetWidth)
+	local f = make("Frame", {
+		Position = UDim2.new(xScale, offsetLeft, 0, 0),
+		Size = UDim2.new(wScale, offsetWidth, 1, 0),
+		BackgroundColor3 = C.panel,
+		ClipsDescendants = true,
+	}, main)
+	corner(f, 7)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+		PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5),
+	}, f)
+	return f
+end
+
+local colInv = makeCol(0, 0.49, 0, -3)
+local colAmu = makeCol(0.49, 0.25, 3, -6)
+local colSide = makeCol(0.74, 0.26, 3, -3)
+
+local function clearChildren(parent, keep)
+	for _, v in ipairs(parent:GetChildren()) do
+		if not keep[v] then v:Destroy() end
+	end
+end
+
+local function assetString(v)
+	if type(v) == "number" and v > 0 then return "rbxassetid://" .. tostring(v) end
+	if type(v) == "string" and (v:find("rbxassetid://") or v:find("rbxthumb://")) then return v end
+end
+
+local MODULES = { "EggTypes", "Accessories", "Collectors", "PlanterTypes", "Amulets" }
+local function resolveIcon(name)
+	local ov = ASSET_OVERRIDES[name]
+	if ov and ov ~= "" then return ov end
+	for _, moduleName in ipairs(MODULES) do
+		local m = RS:FindFirstChild(moduleName)
+		if m then
+			local decal = m:FindFirstChild(name .. "Icon") or m:FindFirstChild(name)
+			if decal then
+				if decal:IsA("Decal") and decal.Texture ~= "" then return decal.Texture end
+				if decal:IsA("ImageLabel") and decal.Image ~= "" then return decal.Image end
+			end
+			local ok, lib = pcall(require, m)
+			if ok and type(lib) == "table" then
+				local entries = { lib }
+				for _, fnName in ipairs({ "GetTypes", "Get" }) do
+					local fn = rawget(lib, fnName)
+					if type(fn) == "function" then
+						local fine, t = pcall(fn)
+						if fine and type(t) == "table" then table.insert(entries, t) end
+					end
+				end
+				for _, t in ipairs(entries) do
+					local entry = rawget(t, name)
+					if type(entry) == "table" then
+						for _, field in ipairs({ "Icon", "Image", "Texture", "Thumbnail", "DecalID", "TextureId" }) do
+							local id = assetString(rawget(entry, field))
+							if id then return id end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function isShown(o)
+	while o and o ~= pg do
+		if o:IsA("GuiObject") and not o.Visible then return false end
+		if o:IsA("ScreenGui") and not o.Enabled then return false end
+		o = o.Parent
+	end
+	return true
+end
+
+local function findInventory()
+	for _, d in ipairs(pg:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text == "Ticket" then
+			local sf = d:FindFirstAncestorWhichIsA("ScrollingFrame")
+			if sf and isShown(sf) then return sf end
+		end
+	end
+end
+
+local function extractQty(texts)
+	for _, t in ipairs(texts) do
+		local frac = t:match("^(%d+/%d+)$")
+		if frac then return frac end
+	end
+	for _, t in ipairs(texts) do
+		local xnum = t:match("^[xX]%s*([%d,%.]+[KkMmBbTt]?)$")
+		if xnum then return "x" .. xnum end
+	end
+	for _, t in ipairs(texts) do
+		local num = t:match("^([%d,%.]+[KkMmBbTt]?)$")
+		if num then return "x" .. num end
+	end
+	return nil
+end
+
+local function snapshotTile(tile)
+	local texts, imgs = {}, {}
+	for _, d in ipairs(tile:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text ~= "" then
+			local s = d.Text:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+			if s ~= "" then table.insert(texts, s) end
+		elseif (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" then
+			if not imgs[d.Image] then imgs[d.Image] = true end
+		end
+	end
+	local imgList = {}
+	for id in pairs(imgs) do table.insert(imgList, id) end
+	if #imgList == 0 then return nil end
+	local qty = extractQty(texts) or ""
+	local key = imgList[1]
+	return { qty = qty, img = imgList[1], key = key }
+end
+
+local function scanInventory()
+	local inv = findInventory()
+	if not inv then
+		statusLbl.Text = "Inventory not open"
+		return {}
+	end
+	local orig = inv.CanvasPosition
+	local found, seen = {}, {}
+	local maxY = math.max(0, inv.AbsoluteCanvasSize.Y - inv.AbsoluteWindowSize.Y)
+	local y, guard = 0, 0
+	local step = math.max(48, inv.AbsoluteWindowSize.Y * 0.45)
+
+	repeat
+		inv.CanvasPosition = Vector2.new(0, y)
+		task.wait(0.18)
+		local top = inv.AbsolutePosition.Y
+		local bottom = top + inv.AbsoluteWindowSize.Y
+		local checked = {}
+
+		for _, d in ipairs(inv:GetDescendants()) do
+			if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" and isShown(d) then
+				local tile = d
+				while tile.Parent and tile.Parent ~= inv and tile.Parent:IsA("GuiObject") do
+					local h = tile.Parent.AbsoluteSize.Y
+					if h < 24 or h > 240 then break end
+					tile = tile.Parent
+				end
+				local p, h = tile.AbsolutePosition, tile.AbsoluteSize.Y
+				if not checked[tile] and h >= 24 and h <= 240 and p.Y < bottom and p.Y + h > top then
+					checked[tile] = true
+					local snap = snapshotTile(tile)
+					if snap and not seen[snap.key] then
+						seen[snap.key] = true
+						table.insert(found, snap)
+					end
+				end
+			end
+		end
+
+		statusLbl.Text = "Scan " .. math.floor((maxY > 0 and y / maxY or 1) * 100) .. "% (" .. #found .. ")"
+		if y >= maxY then break end
+		y = math.min(maxY, y + step)
+		guard += 1
+	until guard > 240
+
+	inv.CanvasPosition = orig
+	return found
+end
+
+local function renderInventoryGrid(items)
+	clearChildren(colInv, { [colInv:FindFirstChildOfClass("UIPadding")] = true })
+	local sf = make("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, colInv)
+	local cols = 9
+	make("UIGridLayout", {
+		CellSize = UDim2.new(1 / cols, -3, 0, 56),
+		CellPadding = UDim2.fromOffset(3, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, sf)
+
+	for i, it in ipairs(items) do
+		local cell = make("Frame", { BackgroundColor3 = C.tile, BorderSizePixel = 0, LayoutOrder = i }, sf)
+		corner(cell, 5)
+		make("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 3),
+			Size = UDim2.fromOffset(38, 38),
+			BackgroundTransparency = 1,
+			Image = it.img,
+			ScaleType = Enum.ScaleType.Fit,
+		}, cell)
+		if it.qty ~= "" then
+			make("TextLabel", {
+				Position = UDim2.new(0, 1, 1, -15),
+				Size = UDim2.new(1, -2, 0, 14),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.GothamBold,
+				TextSize = 9,
+				TextColor3 = C.gold,
+				TextScaled = true,
+				Text = it.qty,
+			}, cell)
+		end
+	end
+end
+
+local STAT_NAMES = {
+	BaseProductionRate = "Convert", CriticalPower = "Crit Pow", CriticalChance = "Crit %",
+	PlayerMovespeed = "Speed", ContainerSpace = "Cap", ContainerSpaceMultiplier = "Cap",
+	TreatBondMultiplier = "Bond", PollenBonus = "Pollen", BeeAbilityRate = "BAR",
+	PollenConversion = "Instant Conv", BeeAttack = "ATK", BeeAttackMultiplier = "ATK",
+	PollenValue = "Pollen Val", GooAmount = "Goo", GooConversion = "Goo Conv",
+	HoneyFromTokens = "Token Honey", AbilityTokenLifespan = "Token Life",
+	MonsterCooldownReduction = "Mob CD",
+}
+
+local function shortStat(m)
+	local p = m.Params or {}
+	if m.Type == "PlayerAbility" then return "+" .. tostring(p.Ability) end
+	local name = STAT_NAMES[m.Type] or tostring(m.Type)
+	local extra = p.Color or p.Zone
+	if extra then name = tostring(extra):sub(1, 3) .. " " .. name end
+	local v = tonumber(m.Value) or 0
+	if m.Op == "Mul" then return "x" .. string.format("%g", math.floor(v * 100 + 0.5) / 100) .. " " .. name end
+	if m.Type == "ContainerSpace" or m.Type == "PlayerMovespeed" or m.Type == "BeeAttack" then
+		return "+" .. tostring(math.floor(v + 0.5)) .. " " .. name
+	end
+	return "+" .. tostring(math.floor(v * 100 + 0.5)) .. "% " .. name
+end
+
+local function getData()
+	local m = RS:FindFirstChild("ClientStatCache")
+	assert(m, "ClientStatCache not found")
+	return require(m):Get()
+end
+
+local function renderAmulets(data)
+	clearChildren(colAmu, { [colAmu:FindFirstChildOfClass("UIPadding")] = true })
+	local sf = make("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, colAmu)
+	make("UIGridLayout", {
+		CellSize = UDim2.new(0.5, -2, 0, 102),
+		CellPadding = UDim2.fromOffset(3, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, sf)
+
+	local amulets = data.Amulets or {}
+	local slots = {}
+	for k in pairs(amulets) do table.insert(slots, k) end
+	table.sort(slots)
+
+	for i, slot in ipairs(slots) do
+		local a = amulets[slot]
+		local name = tostring(a.Type or slot)
+		local card = make("Frame", { BackgroundColor3 = C.card, BorderSizePixel = 0, LayoutOrder = i }, sf)
+		corner(card, 5)
+		make("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, card)
+
+		local icon = resolveIcon(name)
+		local tx = 0
+		if icon then
+			make("ImageLabel", { Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1, Image = icon, ScaleType = Enum.ScaleType.Fit }, card)
+			tx = 16
+		end
+		make("TextLabel", {
+			Position = UDim2.fromOffset(tx, 0),
+			Size = UDim2.new(1, -tx, 0, 14),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			TextSize = 9,
+			TextColor3 = C.gold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = name,
+		}, card)
+		local lines = {}
+		for _, mod in ipairs(a.Mods or {}) do table.insert(lines, shortStat(mod)) end
+		make("TextLabel", {
+			Position = UDim2.fromOffset(0, 15),
+			Size = UDim2.new(1, 0, 1, -16),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.Gotham,
+			TextSize = 8,
+			TextColor3 = C.white,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Text = table.concat(lines, "\n"),
+		}, card)
+	end
+end
+
+local function detectEndgamePlanters(data)
+	local found = {}
+	local targets = {
+		{ key = "hydroponic", label = "Hydroponic Planter" },
+		{ key = "petal", label = "Petal Planter" },
+		{ key = "heat", label = "Heat-Treated Planter" },
+		{ key = "plenty", label = "Planter Of Plenty" },
+	}
+	local pool = {}
+	local function addPool(tbl)
+		if type(tbl) ~= "table" then return end
+		for k, v in pairs(tbl) do
+			if type(k) == "string" and (v == true or (type(v) == "number" and v > 0) or type(v) == "table") then
+				pool[k:lower()] = k
+			elseif type(v) == "string" then
+				pool[v:lower()] = v
+			end
+		end
+	end
+	addPool(data.Planters)
+	addPool(data.Eggs)
+	if data.Totals and data.Totals.Purchases then
+		addPool(data.Totals.Purchases.Eggs)
+		addPool(data.Totals.Purchases.Planters)
+	end
+	for _, t in ipairs(targets) do
+		for k in pairs(pool) do
+			if k:find("planter", 1, true) and k:find(t.key, 1, true) then
+				table.insert(found, t.label)
+				break
+			end
+		end
+	end
+	return found
+end
+
+local function discoverGamepasses()
+	local map = {}
+	for k, v in pairs(PASS_IDS) do map[k] = v[1] end
+	local req = request or http_request
+	if req then
+		local ok, res = pcall(function()
+			return req({
+				Method = "GET",
+				Url = "https://apis.roblox.com/game-passes/v1/universes/" .. tostring(game.GameId) .. "/game-passes?passView=Full&pageSize=100",
+			})
+		end)
+		if ok and res and res.Body then
+			local fine, dec = pcall(function() return HttpService:JSONDecode(res.Body) end)
+			if fine and dec and dec.gamePasses then
+				for _, p in ipairs(dec.gamePasses) do
+					local nm = tostring(p.name or p.displayName or ""):lower()
+					local id = tonumber(p.id)
+					if id then
+						if nm:find("convert", 1, true) then map["x2 Convert Speed"] = id end
+						if nm:find("gather", 1, true) then map["x2 Bee Gather"] = id end
+						if nm:find("bear", 1, true) then map["Bear Bee"] = id end
+						if nm:find("cub", 1, true) then map["Cub Buddy"] = id end
+					end
+				end
+			end
+		end
+	end
+	local owned = {}
+	for name, id in pairs(map) do
+		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
+		if ok and owns then owned[name] = true end
+	end
+	-- Fallback du lieu acc cho Bear Bee / Cub Buddy neu API tra false/loi
+	local data = getData()
+	for _, col in pairs(data.Honeycomb or {}) do
+		for _, bee in pairs(col) do
+			if type(bee) == "table" and tostring(bee.Type or ""):find("Bear", 1, true) then
+				owned["Bear Bee"] = true
+			end
+		end
+	end
+	if data.Cubs and data.Cubs.Files and next(data.Cubs.Files) ~= nil then
+		owned["Cub Buddy"] = true
+	end
+	return owned
+end
+
+local function renderSide(data)
+	clearChildren(colSide, { [colSide:FindFirstChildOfClass("UIPadding")] = true })
+	local sf = make("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, colSide)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+
+	local function sectionBox(title, order)
+		local f = make("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = C.card,
+			BorderSizePixel = 0,
+			LayoutOrder = order,
+		}, sf)
+		corner(f, 5)
+		make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }, f)
+		local lay = make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, f)
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 13), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left, Text = title, LayoutOrder = 0 }, f)
+		return f
+	end
+
+	local function iconRow(parent, name, prefix, order)
+		local row = make("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = order }, parent)
+		local ic = resolveIcon(name)
+		local x = 0
+		if ic then
+			make("ImageLabel", { Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, Image = ic, ScaleType = Enum.ScaleType.Fit }, row)
+			x = 24
+		end
+		make("TextLabel", {
+			Position = UDim2.fromOffset(x, 0),
+			Size = UDim2.new(1, -x, 1, 0),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.Gotham,
+			TextSize = 9,
+			TextColor3 = C.white,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = (prefix and (prefix .. ": ") or "") .. name,
+		}, row)
+	end
+
+	-- GEAR
+	local gBox = sectionBox("GEAR", 1)
+	local worn = data.SessionAccessories or {}
+	local idx = 1
+	if data.EquippedCollector then iconRow(gBox, tostring(data.EquippedCollector), "Tool", idx); idx += 1 end
+	if worn.Container or data.EquippedBackpack then iconRow(gBox, tostring(worn.Container or data.EquippedBackpack), "Bag", idx); idx += 1 end
+	for k, v in pairs(worn) do
+		if k ~= "Container" and not tostring(k):find("Shoulder") then
+			iconRow(gBox, tostring(v), tostring(k), idx); idx += 1
+		end
+	end
+
+	-- END-GAME PLANTERS
+	local pBox = sectionBox("PLANTERS", 2)
+	local planters = detectEndgamePlanters(data)
+	if #planters == 0 then
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "None", LayoutOrder = 1 }, pBox)
+	else
+		for i, name in ipairs(planters) do iconRow(pBox, name, nil, i) end
+	end
+
+	-- GAMEPASSES (CHI SHOW YES)
+	local gpBox = sectionBox("GAMEPASSES", 3)
+	local ownedPass = discoverGamepasses()
+	local gpIdx = 1
+	for _, name in ipairs({ "x2 Convert Speed", "x2 Bee Gather", "Bear Bee", "Cub Buddy" }) do
+		if ownedPass[name] then
+			iconRow(gpBox, name, "YES", gpIdx); gpIdx += 1
+		end
+	end
+	if gpIdx == 1 then
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left, Text = "None detected", LayoutOrder = 1 }, gpBox)
+	end
+
+	-- HIVE & STACK
+	local hBox = sectionBox("HIVE & STACK", 4)
+	local stickers = data.Stickers and data.Stickers.Stack and data.Stickers.Stack.IDs or {}
+	local sCount = 0
+	for _ in pairs(stickers) do sCount += 1 end
+	local bees = 0
+	for _, col in pairs(data.Honeycomb or {}) do
+		for _, bee in pairs(col) do if type(bee) == "table" then bees += 1 end end
+	end
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Left, Text = "Bees: " .. bees .. "\nStickers: " .. sCount, LayoutOrder = 1 }, hBox)
+end
+
+local busy = false
+local function runScan()
+	if busy then return end
+	busy = true
+	scanBtn.Text = "..."
+	local ok, err = pcall(function()
+		local items = scanInventory()
+		local data = getData()
+		renderInventoryGrid(items)
+		renderAmulets(data)
+		renderSide(data)
+		statusLbl.Text = "OK: " .. #items .. " items"
+	end)
+	if not ok then statusLbl.Text = "Err: " .. tostring(err) end
+	scanBtn.Text = "SCAN"
+	busy = false
+end
+
+hideBtn.Activated:Connect(function() board.Visible = false; openBtn.Visible = true end)
+openBtn.Activated:Connect(function() openBtn.Visible = false; board.Visible = true end)
+closeBtn.Activated:Connect(function() gui:Destroy() end)
+scanBtn.Activated:Connect(runScan)
